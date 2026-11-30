@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1
+
+- Carry the fix for a task whose owning process died. `pi-background-tasks` is pinned to a fork build, a tarball of that fork tag, until the change lands upstream: a task started with `surviveReload` outlives its process when that process dies, and every Stop then failed with `Unknown background task ID` while the row kept counting as running. `/kill`, `bg_kill` and session start now adopt such a record (live child, dead owner, process age matched to the record) and stop its process group; a record whose child is gone is closed as failed instead of staying a running row.
+- Restart the session daemon after updating so the new extension code is loaded.
+
 ## 0.2.0
 
 - One install: the package now loads pi-background-tasks itself, as a dependency. **Remove a separately installed copy** (`pi remove npm:pi-background-tasks`). Until you do, the package leaves the tools to that copy, so nothing breaks, and each session start warns you to remove it; in PI WEB the warning stands above the Background list. The dependency is pinned to an exact version (2.6.10), so a newer pi-background-tasks arrives with a release of this package.
