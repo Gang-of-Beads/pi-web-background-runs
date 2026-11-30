@@ -2,12 +2,11 @@
 # workflow checks the package, publishes it to npm, and creates the GitHub
 # Release with that version's CHANGELOG section.
 #
-# Two publishing routes. While the NPM_TOKEN secret exists (a stage-only token,
-# used for the first release of a package, which trusted publishing cannot do)
-# the version is staged: it waits on npmjs.com until a maintainer approves it
-# with 2FA. Without the secret it publishes through trusted publishing (OIDC),
-# configured on npmjs.com for this repository and this file name, with
-# provenance. Keep the file name stable: the trusted publisher is bound to it.
+# Publishing goes through trusted publishing (OIDC): no token, no 2FA, with
+# provenance. The trusted publisher on npmjs.com is bound to this repository and
+# this file name, so keep the file name stable. (An org-level NPM_TOKEN secret
+# would otherwise pull the release back to staged publishing, which needs a
+# maintainer approval with 2FA before anything reaches the registry.)
 name: Release (tag push)
 
 on:
@@ -59,17 +58,11 @@ jobs:
       # only repairs the GitHub Release.
       - name: Publish to npm
         if: startsWith(github.ref, 'refs/tags/')
-        env:
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           pkg="$(node -p "require('./package.json').name")"
           ver="$(node -p "require('./package.json').version")"
           if npm view "$pkg@$ver" version >/dev/null 2>&1; then
             echo "$pkg@$ver is already on npm; skipping publish"
-          elif [ -n "$NPM_TOKEN" ]; then
-            echo "staging $pkg@$ver; a maintainer approves it on npmjs.com with 2FA"
-            npm stage publish --access public
           else
             npm publish --access public --provenance
           fi
