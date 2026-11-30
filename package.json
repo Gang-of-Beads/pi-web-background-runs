@@ -1,6 +1,6 @@
 {
   "name": "@gang-of-beads/pi-web-background-runs",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Background tasks for pi with their PI WEB half: pi-background-tasks' bg_run tools in the terminal and a Background page in PI WEB, from one install.",
   "license": "MIT",
   "type": "module",

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.2
+
+- Same content as 0.2.1, released through trusted publishing (OIDC): 0.2.1 had been staged on npm and a staged version cannot be published over.
+
 ## 0.2.1
 
 - Carry the fix for a task whose owning process died. `pi-background-tasks` is pinned to a fork build, a tarball of that fork tag, until the change lands upstream: a task started with `surviveReload` outlives its process when that process dies, and every Stop then failed with `Unknown background task ID` while the row kept counting as running. `/kill`, `bg_kill` and session start now adopt such a record (live child, dead owner, process age matched to the record) and stop its process group; a record whose child is gone is closed as failed instead of staying a running row.
