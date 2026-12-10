@@ -271,7 +271,7 @@ async function listBackgroundTasks(cwd, transcriptPath, now, probeProcessStart) 
     const endedAt = asNumber(task.endTime);
     const status = rawStatus === "running" ? await probedRunningStatus(task, record.file, probeProcessStart) : settledStatus(task, rawStatus);
     const stoppedAt = endedAt ?? (status === "interrupted" ? await lastOutputAt(cwd, task) : void 0);
-    const detail = status === "interrupted" || status === "failed" ? asString(task.error) : void 0;
+    const detail = status === "interrupted" ? asString(task.error) : void 0;
     tasks.push({
       id,
       name: asString(task.name) ?? id,
@@ -280,7 +280,7 @@ async function listBackgroundTasks(cwd, transcriptPath, now, probeProcessStart) 
       ...detail === void 0 ? {} : { detail },
       startedAt: startedAt === void 0 ? void 0 : new Date(startedAt).toISOString(),
       endedAt: endedAt === void 0 ? void 0 : new Date(endedAt).toISOString(),
-      durationMs: startedAt === void 0 ? void 0 : Math.max(0, (stoppedAt ?? (status === "interrupted" ? startedAt : now)) - startedAt),
+      durationMs: startedAt === void 0 || status === "interrupted" && stoppedAt === void 0 ? void 0 : Math.max(0, (stoppedAt ?? now) - startedAt),
       exitCode: asNumber(task.exitCode),
       bytesWritten: asNumber(task.bytesWritten) ?? 0,
       hasOutput: asString(task.outputPath) !== void 0
@@ -321,7 +321,8 @@ function tasksAsJson(tasks) {
     status: task.status,
     ...task.startedAt === void 0 ? {} : { startedAt: task.startedAt },
     ...task.durationMs === void 0 ? {} : { durationMs: task.durationMs },
-    ...task.exitCode === void 0 ? {} : { exitCode: task.exitCode }
+    ...task.exitCode === void 0 ? {} : { exitCode: task.exitCode },
+    ...task.detail === void 0 ? {} : { detail: task.detail }
   }));
 }
 function outputAsJson(read) {

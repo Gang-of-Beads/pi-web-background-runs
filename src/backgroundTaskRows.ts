@@ -21,7 +21,7 @@ export interface TaskInput {
   readonly startedAt?: string | undefined;
   readonly durationMs?: number | undefined;
   readonly exitCode?: number | undefined;
-  /** What the tool said about how an interrupted or failed task ended. */
+  /** What the tool said about how an interrupted task ended. */
   readonly detail?: string | undefined;
 }
 

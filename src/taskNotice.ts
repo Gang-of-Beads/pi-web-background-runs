@@ -6,7 +6,7 @@
  * here, so the words do too.
  */
 
-export type TaskOutcome = "completed" | "failed" | "killed" | "running" | "unknown";
+export type TaskOutcome = "completed" | "failed" | "killed" | "interrupted" | "running" | "unknown";
 
 export interface TaskNotice {
   name: string;
@@ -18,6 +18,7 @@ const OUTCOMES: Record<string, TaskOutcome> = {
   completed: "completed",
   failed: "failed",
   killed: "killed",
+  interrupted: "interrupted",
   running: "running",
 };
 
@@ -35,7 +36,8 @@ function readNumber(payload: unknown, key: string): number | undefined {
 
 export function taskNotice(payload: unknown): TaskNotice {
   const name = readString(payload, "name") ?? readString(payload, "id") ?? "Background task";
-  const outcome = OUTCOMES[readString(payload, "status") ?? ""] ?? "unknown";
+  // A task that stopped without a result (its pi process or the machine stopped first) says so, whatever status the tool settled it with.
+  const outcome = readString(payload, "endReason") === "interrupted" ? "interrupted" : OUTCOMES[readString(payload, "status") ?? ""] ?? "unknown";
   return { name, outcome, detail: noticeDetail(outcome, readNumber(payload, "exitCode")) };
 }
 

@@ -13,6 +13,7 @@ var OUTCOMES = {
   completed: "completed",
   failed: "failed",
   killed: "killed",
+  interrupted: "interrupted",
   running: "running"
 };
 function readString(payload, key) {
@@ -27,7 +28,7 @@ function readNumber(payload, key) {
 }
 function taskNotice(payload) {
   const name = readString(payload, "name") ?? readString(payload, "id") ?? "Background task";
-  const outcome = OUTCOMES[readString(payload, "status") ?? ""] ?? "unknown";
+  const outcome = readString(payload, "endReason") === "interrupted" ? "interrupted" : OUTCOMES[readString(payload, "status") ?? ""] ?? "unknown";
   return { name, outcome, detail: noticeDetail(outcome, readNumber(payload, "exitCode")) };
 }
 function noticeDetail(outcome, exitCode) {

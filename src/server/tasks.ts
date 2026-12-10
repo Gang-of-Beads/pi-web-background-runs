@@ -51,7 +51,7 @@ export interface BackgroundTaskInfo {
    * checked by the pi process its folder names.
    */
   readonly status: string;
-  /** For an interrupted or failed task, what the tool said about how it ended. */
+  /** For an interrupted task, what the tool said about how it ended. */
   readonly detail?: string | undefined;
   readonly startedAt?: string | undefined;
   readonly endedAt?: string | undefined;
@@ -567,7 +567,7 @@ export async function listBackgroundTasks(
     const endedAt = asNumber(task.endTime);
     const status = rawStatus === "running" ? await probedRunningStatus(task, record.file, probeProcessStart) : settledStatus(task, rawStatus);
     const stoppedAt = endedAt ?? (status === "interrupted" ? await lastOutputAt(cwd, task) : undefined);
-    const detail = status === "interrupted" || status === "failed" ? asString(task.error) : undefined;
+    const detail = status === "interrupted" ? asString(task.error) : undefined;
     tasks.push({
       id,
       name: asString(task.name) ?? id,
@@ -576,7 +576,7 @@ export async function listBackgroundTasks(
       ...(detail === undefined ? {} : { detail }),
       startedAt: startedAt === undefined ? undefined : new Date(startedAt).toISOString(),
       endedAt: endedAt === undefined ? undefined : new Date(endedAt).toISOString(),
-      durationMs: startedAt === undefined ? undefined : Math.max(0, (stoppedAt ?? (status === "interrupted" ? startedAt : now)) - startedAt),
+      durationMs: startedAt === undefined || (status === "interrupted" && stoppedAt === undefined) ? undefined : Math.max(0, (stoppedAt ?? now) - startedAt),
       exitCode: asNumber(task.exitCode),
       bytesWritten: asNumber(task.bytesWritten) ?? 0,
       hasOutput: asString(task.outputPath) !== undefined,

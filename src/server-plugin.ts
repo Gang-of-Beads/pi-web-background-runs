@@ -55,6 +55,7 @@ function tasksAsJson(tasks: readonly BackgroundTaskInfo[]): JsonValue {
     ...(task.startedAt === undefined ? {} : { startedAt: task.startedAt }),
     ...(task.durationMs === undefined ? {} : { durationMs: task.durationMs }),
     ...(task.exitCode === undefined ? {} : { exitCode: task.exitCode }),
+    ...(task.detail === undefined ? {} : { detail: task.detail }),
   }));
 }
 

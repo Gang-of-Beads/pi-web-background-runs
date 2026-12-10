@@ -19,4 +19,9 @@ describe("taskNotice", () => {
     expect(noticeLabel(taskNotice({ name: "mystery" }))).toBe("mystery reported · no status reported");
     expect(noticeLabel(taskNotice(undefined))).toBe("Background task reported · no status reported");
   });
+  it("says interrupted for a task that stopped without a result, whatever status it was settled with", () => {
+    const notice = taskNotice({ name: "build", status: "failed", endReason: "interrupted", exitCode: null });
+    expect(notice.outcome).toBe("interrupted");
+    expect(noticeLabel(notice)).toBe("build interrupted");
+  });
 });
