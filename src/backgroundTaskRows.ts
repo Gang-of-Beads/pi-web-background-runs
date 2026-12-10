@@ -21,6 +21,8 @@ export interface TaskInput {
   readonly startedAt?: string | undefined;
   readonly durationMs?: number | undefined;
   readonly exitCode?: number | undefined;
+  /** What the tool said about how an interrupted or failed task ended. */
+  readonly detail?: string | undefined;
 }
 
 export interface TaskRow {
@@ -47,7 +49,8 @@ const STATUS: Record<string, { tone: TaskTone; label: string }> = {
   completed: { tone: "done", label: "done" },
   failed: { tone: "problem", label: "failed" },
   killed: { tone: "problem", label: "stopped" },
-  lost: { tone: "problem", label: "ended · no exit code" },
+  interrupted: { tone: "problem", label: "interrupted" },
+  lost: { tone: "problem", label: "interrupted" },
   unknown: { tone: "unknown", label: "unknown" },
 };
 
@@ -56,7 +59,8 @@ const STATUS: Record<string, { tone: TaskTone; label: string }> = {
  * values stay (they are the server's protocol); an opened row says what each one means.
  */
 const STATUS_EXPLAINED: Readonly<Record<string, string>> = {
-  lost: "The task's process ended without recording an exit code - the session daemon or the machine restarted, or the system stopped it.",
+  interrupted: "The task stopped without a result: the session daemon or the machine restarted, or the system stopped it.",
+  lost: "The task stopped without a result: the session daemon or the machine restarted, or the system stopped it.",
   unknown: "Could not tell whether the task is still running.",
 };
 
@@ -78,7 +82,13 @@ export function durationLabel(ms: number | undefined): string | undefined {
 function row(task: TaskInput): TaskRow {
   const presentation = taskPresentation(task.status);
   const parts = [durationLabel(task.durationMs), task.exitCode === undefined ? undefined : `exit ${String(task.exitCode)}`];
-  return { id: task.id, name: task.name, ...presentation, detail: parts.filter((part) => part !== undefined).join(" · "), startedAt: task.startedAt, durationMs: task.durationMs, exitCode: task.exitCode, explain: STATUS_EXPLAINED[task.status] };
+  return { id: task.id, name: task.name, ...presentation, detail: parts.filter((part) => part !== undefined).join(" · "), startedAt: task.startedAt, durationMs: task.durationMs, exitCode: task.exitCode, explain: explanation(task) };
+}
+
+/** The tool's own words for an interrupted task when it left them, else what the status means. */
+function explanation(task: TaskInput): string | undefined {
+  if ((task.status === "interrupted" || task.status === "lost") && task.detail !== undefined) return task.detail;
+  return STATUS_EXPLAINED[task.status];
 }
 
 function newestFirst(left: TaskInput, right: TaskInput): number {

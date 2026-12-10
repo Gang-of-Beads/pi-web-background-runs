@@ -46,11 +46,13 @@ var STATUS = {
   completed: { tone: "done", label: "done" },
   failed: { tone: "problem", label: "failed" },
   killed: { tone: "problem", label: "stopped" },
-  lost: { tone: "problem", label: "ended \xB7 no exit code" },
+  interrupted: { tone: "problem", label: "interrupted" },
+  lost: { tone: "problem", label: "interrupted" },
   unknown: { tone: "unknown", label: "unknown" }
 };
 var STATUS_EXPLAINED = {
-  lost: "The task's process ended without recording an exit code - the session daemon or the machine restarted, or the system stopped it.",
+  interrupted: "The task stopped without a result: the session daemon or the machine restarted, or the system stopped it.",
+  lost: "The task stopped without a result: the session daemon or the machine restarted, or the system stopped it.",
   unknown: "Could not tell whether the task is still running."
 };
 var FINISHED_SHOWN = 30;
@@ -68,7 +70,11 @@ function durationLabel(ms) {
 function row(task) {
   const presentation = taskPresentation(task.status);
   const parts = [durationLabel(task.durationMs), task.exitCode === void 0 ? void 0 : `exit ${String(task.exitCode)}`];
-  return { id: task.id, name: task.name, ...presentation, detail: parts.filter((part) => part !== void 0).join(" \xB7 "), startedAt: task.startedAt, durationMs: task.durationMs, exitCode: task.exitCode, explain: STATUS_EXPLAINED[task.status] };
+  return { id: task.id, name: task.name, ...presentation, detail: parts.filter((part) => part !== void 0).join(" \xB7 "), startedAt: task.startedAt, durationMs: task.durationMs, exitCode: task.exitCode, explain: explanation(task) };
+}
+function explanation(task) {
+  if ((task.status === "interrupted" || task.status === "lost") && task.detail !== void 0) return task.detail;
+  return STATUS_EXPLAINED[task.status];
 }
 function newestFirst(left, right) {
   return (right.startedAt ?? "").localeCompare(left.startedAt ?? "");
@@ -211,7 +217,7 @@ function tasksFrom(answer) {
   if (!isRecord(answer) || answer["known"] !== true || !Array.isArray(answer["tasks"])) return void 0;
   return answer["tasks"].flatMap((entry) => {
     if (!isRecord(entry)) return [];
-    const { id, name, status, startedAt, durationMs, exitCode } = entry;
+    const { id, name, status, startedAt, durationMs, exitCode, detail } = entry;
     if (typeof id !== "string" || typeof name !== "string" || typeof status !== "string") return [];
     return [{
       id,
@@ -219,7 +225,8 @@ function tasksFrom(answer) {
       status,
       ...typeof startedAt === "string" ? { startedAt } : {},
       ...typeof durationMs === "number" ? { durationMs } : {},
-      ...typeof exitCode === "number" ? { exitCode } : {}
+      ...typeof exitCode === "number" ? { exitCode } : {},
+      ...typeof detail === "string" ? { detail } : {}
     }];
   });
 }

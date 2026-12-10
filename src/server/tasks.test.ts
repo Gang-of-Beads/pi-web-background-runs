@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -163,14 +163,32 @@ describe("background tasks", () => {
     expect(done).toMatchObject({ name: "verify", status: "completed", exitCode: 0, durationMs: 132_000, bytesWritten: 317 });
   });
 
-  it("keeps a live task running and calls a dead one lost", async () => {
+  it("keeps a live task running and calls a dead one interrupted", async () => {
     const cwd = await fixture();
     const tasks = await listBackgroundTasks(cwd, await transcript(cwd), Date.now(), fakeProbe);
 
     expect(tasks.find((task) => task.id === "b96da5ec8")?.status).toBe("running");
     // Nothing rewrites the file when the process dies, so the reader must not
     // take "running" at face value.
-    expect(tasks.find((task) => task.id === "stale111")?.status).toBe("lost");
+    expect(tasks.find((task) => task.id === "stale111")?.status).toBe("interrupted");
+  });
+
+  it("stops an interrupted task's clock at its last output, and names a settled interruption", async () => {
+    const cwd = await fixture();
+    const dir = join(cwd, ".pi", "tasks", "session-494694-494694");
+    await writeFile(join(dir, "stale111.output"), "half way\n");
+    await utimes(join(dir, "stale111.output"), new Date(1_600_000_060_000), new Date(1_600_000_060_000));
+    await writeFile(join(dir, "settled22.json"), JSON.stringify({
+      id: "settled22", name: "build", command: "make", status: "failed", endReason: "interrupted",
+      error: "Interrupted: the machine restarted before it finished",
+      outputPath: ".pi/tasks/session-494694-494694/settled22.output", startTime: 1_600_000_000_000, endTime: 1_600_000_500_000, pid: 999_997, bytesWritten: 0,
+    }));
+    const path = await transcript(cwd);
+    await writeFile(path, `${await readFile(path, "utf8")}\n${JSON.stringify({ role: "tool", content: "Output: .pi/tasks/session-494694-494694/settled22.output" })}`);
+    const tasks = await listBackgroundTasks(cwd, path, Date.now(), fakeProbe);
+
+    expect(tasks.find((task) => task.id === "stale111")?.durationMs).toBe(60_000);
+    expect(tasks.find((task) => task.id === "settled22")).toMatchObject({ status: "interrupted", detail: "Interrupted: the machine restarted before it finished", durationMs: 500_000 });
   });
 
   it("measures a running task's duration against now", async () => {
@@ -215,12 +233,12 @@ describe("whether a running record's pid is still the task's own process", () =>
     expect(runningRecordStatus({ kind: "born", atMs: START + 2_000 }, START)).toBe("running");
   });
 
-  it("calls it lost when the number was handed to a later process", () => {
-    expect(runningRecordStatus({ kind: "born", atMs: START + 5 * 86_400_000 }, START)).toBe("lost");
+  it("calls it interrupted when the number was handed to a later process", () => {
+    expect(runningRecordStatus({ kind: "born", atMs: START + 5 * 86_400_000 }, START)).toBe("interrupted");
   });
 
-  it("calls it lost when the pid has no process", () => {
-    expect(runningRecordStatus({ kind: "gone" }, START)).toBe("lost");
+  it("calls it interrupted when the pid has no process", () => {
+    expect(runningRecordStatus({ kind: "gone" }, START)).toBe("interrupted");
   });
 
   it("calls it unknown, not lost, when the probe could not read the start time", () => {
@@ -296,7 +314,7 @@ describe("asking ps when a pid's process was born", () => {
       ownerGone: await statusWith(fakeProbe),
       pidInheritedLater: await statusWith(ownerBorn(Date.now() + 3_600_000)),
       counted: await runningTaskIds(cwd, ownerBorn(Date.now() - 3_600_000)),
-    }).toEqual({ ownerOlderThanTheRun: "running", ownerGone: "lost", pidInheritedLater: "lost", counted: new Set(["b96da5ec8"]) });
+    }).toEqual({ ownerOlderThanTheRun: "running", ownerGone: "interrupted", pidInheritedLater: "interrupted", counted: new Set(["b96da5ec8"]) });
   });
 });
 
@@ -310,7 +328,7 @@ describe("a running record whose pid was recycled", () => {
    * identity: the real one starts with the task; a recycled one starts long
    * after.
    */
-  it("reports lost when the pid belongs to a process born long after the task", async () => {
+  it("reports interrupted when the pid belongs to a process born long after the task", async () => {
     const cwd = await fixture();
     const tenDays = 10 * 24 * 60 * 60 * 1000;
     const recent = Date.now() - 60 * 1000;
@@ -333,6 +351,6 @@ describe("a running record whose pid was recycled", () => {
 
     const tasks = await listBackgroundTasks(cwd, await transcript(cwd), Date.now(), fakeProbe);
 
-    expect(tasks.find((task) => task.id === "b96da5ec8")?.status).toBe("lost");
+    expect(tasks.find((task) => task.id === "b96da5ec8")?.status).toBe("interrupted");
   });
 });
