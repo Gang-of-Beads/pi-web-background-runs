@@ -171,6 +171,8 @@ describe("background tasks", () => {
     // Nothing rewrites the file when the process dies, so the reader must not
     // take "running" at face value.
     expect(tasks.find((task) => task.id === "stale111")?.status).toBe("interrupted");
+    // No output file, so nothing says when it stopped.
+    expect(tasks.find((task) => task.id === "stale111")?.durationMs).toBeUndefined();
   });
 
   it("stops an interrupted task's clock at its last output, and names a settled interruption", async () => {
@@ -241,7 +243,7 @@ describe("whether a running record's pid is still the task's own process", () =>
     expect(runningRecordStatus({ kind: "gone" }, START)).toBe("interrupted");
   });
 
-  it("calls it unknown, not lost, when the probe could not read the start time", () => {
+  it("calls it unknown, not interrupted, when the probe could not read the start time", () => {
     expect(runningRecordStatus({ kind: "unreadable" }, START)).toBe("unknown");
   });
 });

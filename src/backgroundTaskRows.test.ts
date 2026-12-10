@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { backgroundListModel, backgroundTaskList, durationLabel, taskPresentation, type TaskInput, type TasksRead } from "./backgroundTaskRows";
+import { tasksFrom } from "./tasksRead";
 
 const task = (id: string, status: string, startedAt: string, extra: Partial<TaskInput> = {}): TaskInput => ({ id, name: `task ${id}`, status, startedAt, ...extra });
 
@@ -47,6 +48,20 @@ describe("backgroundTaskList", () => {
   it("keeps the name and the status apart, with duration and exit code as the detail", () => {
     const [row] = backgroundTaskList([task("a", "failed", "2026-09-28T10:00:00Z", { durationMs: 125_000, exitCode: 1 })]).finished;
     expect(row).toMatchObject({ name: "task a", label: "failed", tone: "problem", detail: "2m 5s · exit 1" });
+  });
+
+  it("explains an interrupted task in the tool's words when it left them, else by what the status means", () => {
+    const explain = (extra: Partial<TaskInput>, status = "interrupted"): string | undefined => backgroundTaskList([task("a", status, "2026-09-28T10:00:00Z", extra)]).finished[0]?.explain;
+    expect(explain({ detail: "X" })).toBe("X");
+    expect(explain({})).toBe("The task stopped without a result: the session daemon or the machine restarted, or the system stopped it.");
+    expect(explain({ detail: "X" }, "failed")).not.toBe("X");
+  });
+});
+
+describe("tasksFrom", () => {
+  it("keeps the tool's reason for an interrupted task and drops one that is not text", () => {
+    expect(tasksFrom({ known: true, tasks: [{ id: "a", name: "a", status: "interrupted", detail: "X" }] })?.[0]?.detail).toBe("X");
+    expect(tasksFrom({ known: true, tasks: [{ id: "a", name: "a", status: "interrupted", detail: 7 }] })?.[0]).not.toHaveProperty("detail");
   });
 });
 

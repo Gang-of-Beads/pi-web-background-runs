@@ -51,9 +51,10 @@ var STATUS = {
   lost: { tone: "problem", label: "interrupted" },
   unknown: { tone: "unknown", label: "unknown" }
 };
+var INTERRUPTED_EXPLAINED = "The task stopped without a result: the session daemon or the machine restarted, or the system stopped it.";
 var STATUS_EXPLAINED = {
-  interrupted: "The task stopped without a result: the session daemon or the machine restarted, or the system stopped it.",
-  lost: "The task stopped without a result: the session daemon or the machine restarted, or the system stopped it.",
+  interrupted: INTERRUPTED_EXPLAINED,
+  lost: INTERRUPTED_EXPLAINED,
   unknown: "Could not tell whether the task is still running."
 };
 var FINISHED_SHOWN = 30;

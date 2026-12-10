@@ -58,9 +58,10 @@ const STATUS: Record<string, { tone: TaskTone; label: string }> = {
  * The words "lost" and "unknown" left the reader asking what happened (owner, 2026-10-21). The status
  * values stay (they are the server's protocol); an opened row says what each one means.
  */
+const INTERRUPTED_EXPLAINED = "The task stopped without a result: the session daemon or the machine restarted, or the system stopped it.";
 const STATUS_EXPLAINED: Readonly<Record<string, string>> = {
-  interrupted: "The task stopped without a result: the session daemon or the machine restarted, or the system stopped it.",
-  lost: "The task stopped without a result: the session daemon or the machine restarted, or the system stopped it.",
+  interrupted: INTERRUPTED_EXPLAINED,
+  lost: INTERRUPTED_EXPLAINED,
   unknown: "Could not tell whether the task is still running.",
 };
 
