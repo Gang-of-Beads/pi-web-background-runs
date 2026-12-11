@@ -1,6 +1,6 @@
 import type { PiWebPlugin, PluginActivationContext, PluginSessionCommandOutcome, WorkspacePanelContext } from "@gang-of-beads/pi-web-plugin-api/plugin-api";
 import { backgroundRunCountOf, backgroundRunNote } from "./backgroundRunNote.js";
-import { noticeLabel, taskNotice } from "./taskNotice.js";
+import { noticeLabel, taskNotices } from "./taskNotice.js";
 import { backgroundListModel, localClockTime, STOP_NOTE_LINE, stopNote, type ListControls, type NoteLine, type StopOutcome, type TaskRow } from "./backgroundTaskRows.js";
 import { outputFrom, TaskOutputReads, TasksReader, tasksAt, type TaskScope, type TasksView } from "./tasksRead.js";
 import { OUTPUT_CHANNEL, outputAnswer, overRecords, PublishedTasks, sessionBusOf, STOP_CHANNEL, stopOutcome, type SessionBus } from "./sessionBus.js";
@@ -257,7 +257,10 @@ const plugin: PiWebPlugin = {
         {
           id: "message.background-task-notification",
           tag: "background-task-notification",
-          render: (view) => html`<strong>Background task</strong><div>${noticeLabel(taskNotice(view.payload))}</div>`,
+          render: (view) => {
+            const notices = taskNotices(view.payload);
+            return html`<strong>${notices.length === 1 ? "Background task" : `${String(notices.length)} background tasks`}</strong>${notices.map((notice) => html`<div>${noticeLabel(notice)}</div>`)}`;
+          },
         },
       ],
       activityNotes: [

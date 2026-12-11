@@ -45,10 +45,14 @@ export interface BackgroundTaskInfo {
   readonly name: string;
   readonly command: string;
   /**
-   * The tool's own status, except that a running record whose process is gone or was replaced reads
-   * "lost", and one whose process could not be checked reads "unknown". A record that names no process is checked by the pi process its folder names.
+   * The tool's own status, except that a task that stopped without a result reads "interrupted": a
+   * record the tool settled that way (`endReason`), or a running record whose process is gone or was
+   * replaced. One whose process could not be checked reads "unknown". A record that names no process is
+   * checked by the pi process its folder names.
    */
   readonly status: string;
+  /** For an interrupted task, what the tool said about how it ended. */
+  readonly detail?: string | undefined;
   readonly startedAt?: string | undefined;
   readonly endedAt?: string | undefined;
   /** Wall-clock milliseconds: final when finished, elapsed while running. */
@@ -78,6 +82,8 @@ interface StoredTask {
   startTime?: unknown;
   endTime?: unknown;
   exitCode?: unknown;
+  error?: unknown;
+  endReason?: unknown;
   pid?: unknown;
   bytesWritten?: unknown;
 }
@@ -163,7 +169,7 @@ export function processStartProbe(runPs: RunPs, now: () => number = Date.now): P
 }
 
 /** What a record that says "running" is shown as, once its process has been asked about. */
-export type RunningRecordStatus = "running" | "lost" | "unknown";
+export type RunningRecordStatus = "running" | "interrupted" | "unknown";
 
 /**
  * Whether a running record's pid still belongs to the task's own process.
@@ -173,18 +179,18 @@ export type RunningRecordStatus = "running" | "lost" | "unknown";
  * 69946 had been handed to /usr/libexec/microstackshot. A process's start
  * time is its identity: the task's own process started when the task started
  * (exec does not reset it), so a start time more than a minute later belongs
- * to whoever inherited the number. A pid with no process is lost; a probe
- * that could not read the start time proves neither, and stays unknown.
+ * to whoever inherited the number. A pid with no process was interrupted; a
+ * probe that could not read the start time proves neither, and stays unknown.
  */
 export function runningRecordStatus(start: ProcessStart, startedAtMs: number | undefined): RunningRecordStatus {
   switch (start.kind) {
     case "gone":
-      return "lost";
+      return "interrupted";
     case "unreadable":
       return "unknown";
     case "born":
       if (startedAtMs === undefined) return "running";
-      return Math.abs(start.atMs - startedAtMs) <= PID_REUSE_TOLERANCE_MS ? "running" : "lost";
+      return Math.abs(start.atMs - startedAtMs) <= PID_REUSE_TOLERANCE_MS ? "running" : "interrupted";
   }
 }
 
@@ -204,9 +210,26 @@ export function ownerPidOf(file: string): number | undefined {
  * run; a younger one inherited the number.
  */
 export function managedRunStatus(owner: ProcessStart, startedAtMs: number | undefined): RunningRecordStatus {
-  if (owner.kind === "gone") return "lost";
+  if (owner.kind === "gone") return "interrupted";
   if (owner.kind === "unreadable") return "unknown";
-  return startedAtMs === undefined || owner.atMs <= startedAtMs + PID_REUSE_TOLERANCE_MS ? "running" : "lost";
+  return startedAtMs === undefined || owner.atMs <= startedAtMs + PID_REUSE_TOLERANCE_MS ? "running" : "interrupted";
+}
+
+/** A settled record's status: the tool's own word, except that a task it settled as interrupted says so. */
+function settledStatus(task: StoredTask, rawStatus: string): string {
+  return asString(task.endReason) === "interrupted" ? "interrupted" : rawStatus;
+}
+
+/**
+ * When an interrupted task last wrote output, in epoch milliseconds: the nearest the record can say to
+ * when it stopped, so its duration does not keep growing. Undefined without a readable output file.
+ */
+async function lastOutputAt(cwd: string, task: StoredTask): Promise<number | undefined> {
+  const outputPath = asString(task.outputPath);
+  if (outputPath === undefined) return undefined;
+  const file = resolve(cwd, outputPath);
+  if (!file.startsWith(resolve(cwd, TASKS_SUBDIR) + sep)) return undefined;
+  return (await stat(file).catch(() => undefined))?.mtimeMs;
 }
 
 /** A running record's status: its own process when it names one, else the pi process its folder names. */
@@ -521,8 +544,9 @@ export async function readTaskOutput(cwd: string, transcriptPath: string, taskId
  * A session's tasks, newest first, the one someone opened the panel to check being the recent one.
  *
  * A "running" record whose process is gone died without being able to record it (a restart, an
- * OOM kill) and is reported as lost rather than spinning forever; one whose process could not be
- * checked, or that names none, is reported as unknown, neither running nor lost. Only a running record is probed:
+ * OOM kill) and is reported as interrupted rather than spinning forever, its duration ending at its
+ * last output; one whose process could not be checked, or that names none, is reported as unknown,
+ * neither running nor interrupted. Only a running record is probed:
  * spawning `ps` for every finished task ever recorded, on every read, was a process storm for
  * answers that cannot change.
  */
@@ -541,15 +565,18 @@ export async function listBackgroundTasks(
     const rawStatus = asString(task.status) ?? "unknown";
     const startedAt = asNumber(task.startTime);
     const endedAt = asNumber(task.endTime);
-    const status = rawStatus === "running" ? await probedRunningStatus(task, record.file, probeProcessStart) : rawStatus;
+    const status = rawStatus === "running" ? await probedRunningStatus(task, record.file, probeProcessStart) : settledStatus(task, rawStatus);
+    const stoppedAt = endedAt ?? (status === "interrupted" ? await lastOutputAt(cwd, task) : undefined);
+    const detail = status === "interrupted" ? asString(task.error) : undefined;
     tasks.push({
       id,
       name: asString(task.name) ?? id,
       command: asString(task.command) ?? "",
       status,
+      ...(detail === undefined ? {} : { detail }),
       startedAt: startedAt === undefined ? undefined : new Date(startedAt).toISOString(),
       endedAt: endedAt === undefined ? undefined : new Date(endedAt).toISOString(),
-      durationMs: startedAt === undefined ? undefined : (endedAt ?? now) - startedAt,
+      durationMs: startedAt === undefined || (status === "interrupted" && stoppedAt === undefined) ? undefined : Math.max(0, (stoppedAt ?? now) - startedAt),
       exitCode: asNumber(task.exitCode),
       bytesWritten: asNumber(task.bytesWritten) ?? 0,
       hasOutput: asString(task.outputPath) !== undefined,

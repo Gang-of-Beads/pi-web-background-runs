@@ -92,7 +92,7 @@ export function tasksFrom(answer: unknown): readonly TaskInput[] | undefined {
   if (!isRecord(answer) || answer["known"] !== true || !Array.isArray(answer["tasks"])) return undefined;
   return answer["tasks"].flatMap((entry: unknown) => {
     if (!isRecord(entry)) return [];
-    const { id, name, status, startedAt, durationMs, exitCode } = entry;
+    const { id, name, status, startedAt, durationMs, exitCode, detail } = entry;
     if (typeof id !== "string" || typeof name !== "string" || typeof status !== "string") return [];
     return [{
       id,
@@ -101,6 +101,7 @@ export function tasksFrom(answer: unknown): readonly TaskInput[] | undefined {
       ...(typeof startedAt === "string" ? { startedAt } : {}),
       ...(typeof durationMs === "number" ? { durationMs } : {}),
       ...(typeof exitCode === "number" ? { exitCode } : {}),
+      ...(typeof detail === "string" ? { detail } : {}),
     }];
   });
 }

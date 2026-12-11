@@ -45,12 +45,12 @@ function processStartProbe(runPs, now = Date.now) {
 function runningRecordStatus(start, startedAtMs) {
   switch (start.kind) {
     case "gone":
-      return "lost";
+      return "interrupted";
     case "unreadable":
       return "unknown";
     case "born":
       if (startedAtMs === void 0) return "running";
-      return Math.abs(start.atMs - startedAtMs) <= PID_REUSE_TOLERANCE_MS ? "running" : "lost";
+      return Math.abs(start.atMs - startedAtMs) <= PID_REUSE_TOLERANCE_MS ? "running" : "interrupted";
   }
 }
 function ownerPidOf(file) {
@@ -58,9 +58,19 @@ function ownerPidOf(file) {
   return pid === void 0 ? void 0 : Number(pid);
 }
 function managedRunStatus(owner, startedAtMs) {
-  if (owner.kind === "gone") return "lost";
+  if (owner.kind === "gone") return "interrupted";
   if (owner.kind === "unreadable") return "unknown";
-  return startedAtMs === void 0 || owner.atMs <= startedAtMs + PID_REUSE_TOLERANCE_MS ? "running" : "lost";
+  return startedAtMs === void 0 || owner.atMs <= startedAtMs + PID_REUSE_TOLERANCE_MS ? "running" : "interrupted";
+}
+function settledStatus(task, rawStatus) {
+  return asString(task.endReason) === "interrupted" ? "interrupted" : rawStatus;
+}
+async function lastOutputAt(cwd, task) {
+  const outputPath = asString(task.outputPath);
+  if (outputPath === void 0) return void 0;
+  const file = resolve(cwd, outputPath);
+  if (!file.startsWith(resolve(cwd, TASKS_SUBDIR) + sep)) return void 0;
+  return (await stat(file).catch(() => void 0))?.mtimeMs;
 }
 async function probedRunningStatus(task, file, probeProcessStart) {
   const pid = asNumber(task.pid);
@@ -259,15 +269,18 @@ async function listBackgroundTasks(cwd, transcriptPath, now, probeProcessStart) 
     const rawStatus = asString(task.status) ?? "unknown";
     const startedAt = asNumber(task.startTime);
     const endedAt = asNumber(task.endTime);
-    const status = rawStatus === "running" ? await probedRunningStatus(task, record.file, probeProcessStart) : rawStatus;
+    const status = rawStatus === "running" ? await probedRunningStatus(task, record.file, probeProcessStart) : settledStatus(task, rawStatus);
+    const stoppedAt = endedAt ?? (status === "interrupted" ? await lastOutputAt(cwd, task) : void 0);
+    const detail = status === "interrupted" ? asString(task.error) : void 0;
     tasks.push({
       id,
       name: asString(task.name) ?? id,
       command: asString(task.command) ?? "",
       status,
+      ...detail === void 0 ? {} : { detail },
       startedAt: startedAt === void 0 ? void 0 : new Date(startedAt).toISOString(),
       endedAt: endedAt === void 0 ? void 0 : new Date(endedAt).toISOString(),
-      durationMs: startedAt === void 0 ? void 0 : (endedAt ?? now) - startedAt,
+      durationMs: startedAt === void 0 || status === "interrupted" && stoppedAt === void 0 ? void 0 : Math.max(0, (stoppedAt ?? now) - startedAt),
       exitCode: asNumber(task.exitCode),
       bytesWritten: asNumber(task.bytesWritten) ?? 0,
       hasOutput: asString(task.outputPath) !== void 0
@@ -308,7 +321,8 @@ function tasksAsJson(tasks) {
     status: task.status,
     ...task.startedAt === void 0 ? {} : { startedAt: task.startedAt },
     ...task.durationMs === void 0 ? {} : { durationMs: task.durationMs },
-    ...task.exitCode === void 0 ? {} : { exitCode: task.exitCode }
+    ...task.exitCode === void 0 ? {} : { exitCode: task.exitCode },
+    ...task.detail === void 0 ? {} : { detail: task.detail }
   }));
 }
 function outputAsJson(read) {
