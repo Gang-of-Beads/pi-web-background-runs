@@ -29,11 +29,15 @@ function readNumber(payload, key) {
 function taskNotice(payload) {
   const name = readString(payload, "name") ?? readString(payload, "id") ?? "Background task";
   const outcome = readString(payload, "endReason") === "interrupted" ? "interrupted" : OUTCOMES[readString(payload, "status") ?? ""] ?? "unknown";
-  return { name, outcome, detail: noticeDetail(outcome, readNumber(payload, "exitCode")) };
+  return { name, outcome, detail: noticeDetail(outcome, readNumber(payload, "exitCode"), readString(payload, "signal")) };
 }
-function noticeDetail(outcome, exitCode) {
+function taskNotices(payload) {
+  const tasks = typeof payload === "object" && payload !== null ? Reflect.get(payload, "tasks") : void 0;
+  return Array.isArray(tasks) && tasks.length > 0 ? tasks.map(taskNotice) : [taskNotice(payload)];
+}
+function noticeDetail(outcome, exitCode, signal) {
   if (outcome === "running") return void 0;
-  if (exitCode === void 0) return outcome === "unknown" ? "no status reported" : void 0;
+  if (exitCode === void 0) return signal ?? (outcome === "unknown" ? "no status reported" : void 0);
   return `exit ${String(exitCode)}`;
 }
 function noticeLabel(notice) {
@@ -42,13 +46,14 @@ function noticeLabel(notice) {
 }
 
 // src/backgroundTaskRows.ts
+var INTERRUPTED = { tone: "problem", label: "interrupted" };
 var STATUS = {
   running: { tone: "running", label: "running" },
   completed: { tone: "done", label: "done" },
   failed: { tone: "problem", label: "failed" },
   killed: { tone: "problem", label: "stopped" },
-  interrupted: { tone: "problem", label: "interrupted" },
-  lost: { tone: "problem", label: "interrupted" },
+  interrupted: INTERRUPTED,
+  lost: INTERRUPTED,
   unknown: { tone: "unknown", label: "unknown" }
 };
 var INTERRUPTED_EXPLAINED = "The task stopped without a result: the session daemon or the machine restarted, or the system stopped it.";
@@ -844,7 +849,10 @@ var plugin = {
           {
             id: "message.background-task-notification",
             tag: "background-task-notification",
-            render: (view) => html`<strong>Background task</strong><div>${noticeLabel(taskNotice(view.payload))}</div>`
+            render: (view) => {
+              const notices = taskNotices(view.payload);
+              return html`<strong>${notices.length === 1 ? "Background task" : `${String(notices.length)} background tasks`}</strong>${notices.map((notice) => html`<div>${noticeLabel(notice)}</div>`)}`;
+            }
           }
         ],
         activityNotes: [
