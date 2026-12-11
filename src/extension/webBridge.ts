@@ -45,6 +45,8 @@ export interface PublishedTask {
   readonly startedAt?: string;
   readonly durationMs?: number;
   readonly exitCode?: number;
+  /** The tool's own words for a task it settled as interrupted. */
+  readonly detail?: string;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -58,10 +60,13 @@ export function publishedTask(view: unknown, now: number): PublishedTask | undef
   const name = typeof task["name"] === "string" && task["name"] !== "" ? task["name"].slice(0, 80) : typeof task["command"] === "string" ? task["command"].slice(0, 80) : task["id"];
   const startTime = typeof task["startTime"] === "number" ? task["startTime"] : undefined;
   const endTime = typeof task["endTime"] === "number" ? task["endTime"] : undefined;
+  /** A task the tool settled after its process was gone, or stopped by a restart, ended interrupted whatever status it carries. */
+  const interrupted = task["endReason"] === "interrupted";
   return {
     id: task["id"],
     name,
-    status: task["status"],
+    status: interrupted ? "interrupted" : task["status"],
+    ...(interrupted && typeof task["error"] === "string" ? { detail: task["error"].split("\n", 1)[0] } : {}),
     ...(typeof view["kind"] === "string" ? { kind: view["kind"] } : {}),
     ...(startTime === undefined ? {} : { startedAt: new Date(startTime).toISOString(), durationMs: Math.max(0, (endTime ?? now) - startTime) }),
     ...(typeof task["exitCode"] === "number" ? { exitCode: task["exitCode"] } : {}),

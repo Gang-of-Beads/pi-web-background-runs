@@ -163,10 +163,12 @@ function publishedTask(view, now) {
   const name = typeof task["name"] === "string" && task["name"] !== "" ? task["name"].slice(0, 80) : typeof task["command"] === "string" ? task["command"].slice(0, 80) : task["id"];
   const startTime = typeof task["startTime"] === "number" ? task["startTime"] : void 0;
   const endTime = typeof task["endTime"] === "number" ? task["endTime"] : void 0;
+  const interrupted = task["endReason"] === "interrupted";
   return {
     id: task["id"],
     name,
-    status: task["status"],
+    status: interrupted ? "interrupted" : task["status"],
+    ...interrupted && typeof task["error"] === "string" ? { detail: task["error"].split("\n", 1)[0] } : {},
     ...typeof view["kind"] === "string" ? { kind: view["kind"] } : {},
     ...startTime === void 0 ? {} : { startedAt: new Date(startTime).toISOString(), durationMs: Math.max(0, (endTime ?? now) - startTime) },
     ...typeof task["exitCode"] === "number" ? { exitCode: task["exitCode"] } : {}
