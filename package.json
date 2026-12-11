@@ -71,7 +71,7 @@
     "vitest": "^4.1.10"
   },
   "dependencies": {
-    "pi-background-tasks": "https://github.com/VincentHanxiaoDu/pi-background-tasks/archive/refs/tags/v2.6.14.tar.gz"
+    "pi-background-tasks": "https://github.com/VincentHanxiaoDu/pi-background-tasks/archive/refs/tags/v2.6.15.tar.gz"
   },
   "pi": {
     "extensions": [
