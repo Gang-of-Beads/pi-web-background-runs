@@ -44,19 +44,22 @@ export interface TaskList {
   readonly hiddenFinished: number;
 }
 
+const INTERRUPTED: { tone: TaskTone; label: string } = { tone: "problem", label: "interrupted" };
+
+/** `lost` is the pre-"interrupted" wire value; an older answer can still carry it. */
 const STATUS: Record<string, { tone: TaskTone; label: string }> = {
   running: { tone: "running", label: "running" },
   completed: { tone: "done", label: "done" },
   failed: { tone: "problem", label: "failed" },
   killed: { tone: "problem", label: "stopped" },
-  interrupted: { tone: "problem", label: "interrupted" },
-  lost: { tone: "problem", label: "interrupted" },
+  interrupted: INTERRUPTED,
+  lost: INTERRUPTED,
   unknown: { tone: "unknown", label: "unknown" },
 };
 
 /**
- * The words "lost" and "unknown" left the reader asking what happened (owner, 2026-10-21). The status
- * values stay (they are the server's protocol); an opened row says what each one means.
+ * The words "lost" and "unknown" left the reader asking what happened (owner, 2026-10-21), so the row
+ * label and this explanation use plain words while the status values stay the protocol's.
  */
 const INTERRUPTED_EXPLAINED = "The task stopped without a result: the session daemon or the machine restarted, or the system stopped it.";
 const STATUS_EXPLAINED: Readonly<Record<string, string>> = {
@@ -86,7 +89,7 @@ function row(task: TaskInput): TaskRow {
   return { id: task.id, name: task.name, ...presentation, detail: parts.filter((part) => part !== undefined).join(" · "), startedAt: task.startedAt, durationMs: task.durationMs, exitCode: task.exitCode, explain: explanation(task) };
 }
 
-/** The tool's own words for an interrupted task when it left them, else what the status means. */
+/** The tool's own words for an interrupted task when it left them, else what the status means. `lost` is the legacy spelling. */
 function explanation(task: TaskInput): string | undefined {
   if ((task.status === "interrupted" || task.status === "lost") && task.detail !== undefined) return task.detail;
   return STATUS_EXPLAINED[task.status];

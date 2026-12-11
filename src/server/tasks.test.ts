@@ -175,11 +175,19 @@ describe("background tasks", () => {
     expect(tasks.find((task) => task.id === "stale111")?.durationMs).toBeUndefined();
   });
 
-  it("stops an interrupted task's clock at its last output, and names a settled interruption", async () => {
+  it("stops an interrupted task's clock at its last output", async () => {
     const cwd = await fixture();
     const dir = join(cwd, ".pi", "tasks", "session-494694-494694");
     await writeFile(join(dir, "stale111.output"), "half way\n");
     await utimes(join(dir, "stale111.output"), new Date(1_600_000_060_000), new Date(1_600_000_060_000));
+    const tasks = await listBackgroundTasks(cwd, await transcript(cwd), Date.now(), fakeProbe);
+
+    expect(tasks.find((task) => task.id === "stale111")?.durationMs).toBe(60_000);
+  });
+
+  it("names a settled interruption with the tool's own words", async () => {
+    const cwd = await fixture();
+    const dir = join(cwd, ".pi", "tasks", "session-494694-494694");
     await writeFile(join(dir, "settled22.json"), JSON.stringify({
       id: "settled22", name: "build", command: "make", status: "failed", endReason: "interrupted",
       error: "Interrupted: the machine restarted before it finished",
@@ -189,7 +197,6 @@ describe("background tasks", () => {
     await writeFile(path, `${await readFile(path, "utf8")}\n${JSON.stringify({ role: "tool", content: "Output: .pi/tasks/session-494694-494694/settled22.output" })}`);
     const tasks = await listBackgroundTasks(cwd, path, Date.now(), fakeProbe);
 
-    expect(tasks.find((task) => task.id === "stale111")?.durationMs).toBe(60_000);
     expect(tasks.find((task) => task.id === "settled22")).toMatchObject({ status: "interrupted", detail: "Interrupted: the machine restarted before it finished", durationMs: 500_000 });
   });
 
