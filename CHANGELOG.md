@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.3
+
+- A task that stopped without a result now reads **Interrupted**, with the reason, instead of running forever or "failed": its pi process or the session daemon restarted, the machine rebooted, or a signal stopped it. A task still running after a restart is taken over and reports how it ended. Carries pi-background-tasks v2.6.15 (fork build).
+- After a restart, every task the takeover settled is announced in one transcript notice that lists each task (and the signal that stopped it); it never starts a turn.
+- An interrupted task's duration ends when it stopped, not when the page looked.
+- Restart the session daemon after updating so the new extension code is loaded.
+
 ## 0.2.2
 
 - Same content as 0.2.1, released through trusted publishing (OIDC): 0.2.1 had been staged on npm and a staged version cannot be published over.
