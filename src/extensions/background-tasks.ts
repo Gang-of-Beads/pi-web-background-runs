@@ -1,6 +1,6 @@
 /**
- * The pi extension this package installs: pi-background-tasks, run from the dependency so its fixes
- * arrive with a version bump and never pass through a copy here.
+ * The pi extension this package installs: pi-background-tasks as its own build, which build.mjs puts
+ * beside this one, so its fixes arrive with a version bump and are never edited here.
  */
 // @ts-expect-error The dependency publishes its built extension without declarations.
 import backgroundTasks from "pi-background-tasks/dist/extensions/background-tasks.js";

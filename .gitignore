@@ -1,1 +1,4 @@
 node_modules/
+# What `pi install git:` loads is committed whole, whatever a contributor ignores elsewhere.
+!/dist/
+!/dist/**
