@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Install with npm 12. `pi-background-tasks` was a dependency fetched from a URL, which npm 12 refuses (`EALLOWREMOTE`), so this package could not be installed and PI WEB's Gang of Beads preset stopped at it. The same build now ships inside the package.
+
 ## 0.2.3
 
 - A task that stopped without a result now reads **Interrupted**, with the reason, instead of running forever or "failed": its pi process or the session daemon restarted, the machine rebooted, or a signal stopped it. A task still running after a restart is taken over and reports how it ended. Carries pi-background-tasks v2.6.15 (fork build).

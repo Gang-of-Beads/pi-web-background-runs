@@ -2,7 +2,7 @@
 
 Background tasks for [pi](https://pi.dev) with their [PI WEB](https://github.com/Gang-of-Beads/pi-web) half, from one install: [pi-background-tasks](https://www.npmjs.com/package/pi-background-tasks), the extension behind the `bg_run` tool, and a Background page that draws its tasks.
 
-The extension is not copied here. It is a dependency, loaded as it loads itself, pinned to an exact version, so its releases arrive with a release of this package; it is maintained by [ismailsaleekh](https://github.com/ismailsaleekh/pi-background-tasks) under the ISC licence.
+The extension is [ismailsaleekh's](https://github.com/ismailsaleekh/pi-background-tasks), under the ISC licence. This package carries one exact build of it, [a fork](https://github.com/VincentHanxiaoDu/pi-background-tasks/releases/tag/v2.6.15) with fixes that are not upstream yet, so its releases arrive with a release of this package, and a problem with it is best reported here.
 
 - A **Background** tab beside the conversation lists the open session's background tasks with their state and how long they ran; its badge counts the running ones.
 - A task's row opens to the command it runs, four lines at most with its own scroll, with a key that copies it (a command over 4,096 characters is shown and copied only that far, and the key says so), and the end of its output, which follows a running task every two seconds while the tab is on screen. **Whole log** shows the last 1 MiB of the output on the whole screen and says when it is cut. Under the output the row says how much of it is shown, and a finished task's exit code. A task whose process ended without recording an exit code reads "ended · no exit code", and one where PI WEB cannot tell whether it still runs (its process could not be checked) reads "unknown"; opening either row says what that means. **Stop** on a running task stops it at once, through the extension (by sending its `/kill <id>` to the session on a PI WEB without the extension bus, and for a task the extension no longer lists), and shows the answer on the row; **Stop all** beside "Running" asks first, then stops every running task.
@@ -28,7 +28,7 @@ The plugin has a server part, so restart the PI WEB session daemon, then reload 
 
 ## How it works
 
-Three pi extensions load from this package: pi-background-tasks' own two, re-exported from the dependency, and a small bridge. pi-background-tasks offers a front end a host interface on `pi.events` (list, logs, stop and a change feed; its `docs/api/eventbus-host-v1.md`). The bridge follows that interface and publishes the session's newest 50 tasks on `background-runs:tasks`, and answers `background-runs:stop`, `background-runs:output` and `background-runs:clock`, the channels this package declares for PI WEB's extension bus. In the terminal nobody listens and each publish is one emit.
+Three pi extensions load from this package: pi-background-tasks' own two, re-exported from the copy in `dist/pi-background-tasks`, and a small bridge. pi-background-tasks offers a front end a host interface on `pi.events` (list, logs, stop and a change feed; its `docs/api/eventbus-host-v1.md`). The bridge follows that interface and publishes the session's newest 50 tasks on `background-runs:tasks`, and answers `background-runs:stop`, `background-runs:output` and `background-runs:clock`, the channels this package declares for PI WEB's extension bus. In the terminal nobody listens and each publish is one emit.
 
 The page reads those channels through `context.session.bus`. The extension knows the tasks of its own run only, so the list is the server part's read of the task records with the extension's word laid over it, task by task: a task the extension published shows the state it says now, its open row reads the command and the end of the output from it, and Stop stops exactly that task and says why when it cannot. A task from before the session's runtime last started is shown from its record.
 
@@ -52,7 +52,7 @@ npm install
 npm run check
 ```
 
-`npm run check` type-checks, runs the tests, and builds with esbuild: `dist/browser/pi-web-plugin.js` for the page, `dist/server-plugin.js` for the daemon and `dist/extensions/` for pi. `dist/` is committed so that `pi install git:` works without a build step, and the check fails when it is out of date.
+`npm run check` type-checks, runs the tests, and builds with esbuild: `dist/browser/pi-web-plugin.js` for the page, `dist/server-plugin.js` for the daemon and `dist/extensions/` for pi, next to the copy of pi-background-tasks they load. `dist/` is committed so that `pi install git:` works without a build step, and the check fails when it is out of date.
 
 To try a change in a running PI WEB, link the working copy as a local plugin, restart the session daemon and reload the tab:
 

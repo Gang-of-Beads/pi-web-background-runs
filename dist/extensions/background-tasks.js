@@ -1,5 +1,5 @@
 // src/extensions/background-tasks.ts
-import backgroundTasks from "pi-background-tasks/dist/extensions/background-tasks.js";
+import backgroundTasks from "../pi-background-tasks/extensions/background-tasks.js";
 
 // src/extension/separateInstall.ts
 import { readFileSync } from "node:fs";

@@ -1,5 +1,5 @@
 // src/extensions/anthropic-attribution.ts
-import anthropicAttribution from "pi-background-tasks/dist/extensions/anthropic-attribution.js";
+import anthropicAttribution from "../pi-background-tasks/extensions/anthropic-attribution.js";
 
 // src/extension/separateInstall.ts
 import { readFileSync } from "node:fs";

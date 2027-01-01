@@ -61,17 +61,24 @@
     "build": "node build.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "check": "npm run typecheck && npm test && npm run build && git diff --exit-code -- dist"
+    "check": "npm run typecheck && npm test && npm run build && git add -N --ignore-removal dist && git diff --exit-code -- dist"
   },
   "devDependencies": {
     "@gang-of-beads/pi-web-plugin-api": "^0.1.0-alpha.10",
     "@types/node": "^24.13.3",
     "esbuild": "^0.28.2",
+    "pi-background-tasks": "https://github.com/VincentHanxiaoDu/pi-background-tasks/archive/refs/tags/v2.6.15.tar.gz",
     "typescript": "^6.0.3",
     "vitest": "^4.1.10"
   },
   "dependencies": {
-    "pi-background-tasks": "https://github.com/VincentHanxiaoDu/pi-background-tasks/archive/refs/tags/v2.6.15.tar.gz"
+    "turndown": "7.2.4"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-ai": "*",
+    "@earendil-works/pi-coding-agent": "*",
+    "@earendil-works/pi-tui": "*",
+    "typebox": "*"
   },
   "pi": {
     "extensions": [
